@@ -1,0 +1,7 @@
+{
+  "name": "casework",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ]
+}

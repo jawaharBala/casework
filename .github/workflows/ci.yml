@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - chore/project-setup
+
+# Cancel superseded runs on the same ref instead of letting them pile up.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Lint, build and test (Node 24)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint web workspace
+        run: npm run lint --workspace=apps/web
+
+      - name: Build web workspace
+        run: npm run build --workspace=apps/web
+
+      - name: Lint api workspace
+        run: npm run lint --workspace=apps/api
+
+      - name: Build api workspace
+        run: npm run build --workspace=apps/api
+
+      # Both test scripts use `vitest run`, which executes once and exits.
+      # CI=true is also set by Actions, so Vitest never enters watch mode.
+      - name: Test api workspace (unit)
+        run: npm run test --workspace=apps/api
+
+      - name: Test api workspace (e2e)
+        run: npm run test:e2e --workspace=apps/api
