@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   verify:
-    name: Lint and build (Node 24)
+    name: Lint, build and test (Node 24)
     runs-on: ubuntu-latest
 
     steps:
@@ -40,3 +40,17 @@ jobs:
 
       - name: Build web workspace
         run: npm run build --workspace=apps/web
+
+      - name: Lint api workspace
+        run: npm run lint --workspace=apps/api
+
+      - name: Build api workspace
+        run: npm run build --workspace=apps/api
+
+      # Both test scripts use `vitest run`, which executes once and exits.
+      # CI=true is also set by Actions, so Vitest never enters watch mode.
+      - name: Test api workspace (unit)
+        run: npm run test --workspace=apps/api
+
+      - name: Test api workspace (e2e)
+        run: npm run test:e2e --workspace=apps/api
