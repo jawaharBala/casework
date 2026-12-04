@@ -5,8 +5,12 @@ node_modules/
 dist/
 *.tsbuildinfo
 
-# Test coverage
+# Test coverage and reports
 coverage/
+storybook-static/
+playwright-report/
+test-results/
+.lighthouseci/
 
 # Environment files
 .env
