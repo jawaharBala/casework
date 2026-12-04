@@ -6,9 +6,10 @@ on:
       - main
   push:
     branches:
-      - chore/project-setup
+      - main
+      - 'feat/**'
+      - 'chore/**'
 
-# Cancel superseded runs on the same ref instead of letting them pile up.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -18,39 +19,88 @@ permissions:
 
 jobs:
   verify:
-    name: Lint, build and test (Node 24)
+    name: Lint, typecheck, unit tests, builds
     runs-on: ubuntu-latest
-
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-
-      - name: Set up Node 24
-        uses: actions/setup-node@v7
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: 'npm'
           cache-dependency-path: package-lock.json
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Lint web workspace
-        run: npm run lint --workspace=apps/web
-
-      - name: Build web workspace
-        run: npm run build --workspace=apps/web
-
-      - name: Lint api workspace
-        run: npm run lint --workspace=apps/api
-
-      - name: Build api workspace
+      - run: npm ci
+      - name: Build and test contracts
+        run: |
+          npm run build:contracts
+          npm run test --workspace=packages/contracts
+      - name: Lint
+        run: |
+          npm run lint --workspace=apps/web
+          npm run lint --workspace=apps/api
+      - name: Build api
         run: npm run build --workspace=apps/api
+      - name: Typecheck and build web
+        run: npm run build --workspace=apps/web
+      - name: Test api (unit and e2e)
+        run: |
+          npm run test --workspace=apps/api
+          npm run test:e2e --workspace=apps/api
+      - name: Test web (Vitest + Testing Library)
+        run: npm run test --workspace=apps/web
+      - name: Build Storybook
+        run: npm run build-storybook --workspace=apps/web
 
-      # Both test scripts use `vitest run`, which executes once and exits.
-      # CI=true is also set by Actions, so Vitest never enters watch mode.
-      - name: Test api workspace (unit)
-        run: npm run test --workspace=apps/api
+  e2e:
+    name: Playwright e2e with axe
+    runs-on: ubuntu-latest
+    needs: verify
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Build
+        run: |
+          npm run build:contracts
+          npm run build --workspace=apps/api
+          npm run build --workspace=apps/web
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+        working-directory: apps/web
+      - name: Run Playwright
+        run: npm run e2e --workspace=apps/web
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7
 
-      - name: Test api workspace (e2e)
-        run: npm run test:e2e --workspace=apps/api
+  lighthouse:
+    name: Lighthouse CI
+    runs-on: ubuntu-latest
+    needs: verify
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - name: Build
+        run: |
+          npm run build:contracts
+          npm run build --workspace=apps/api
+          npm run build --workspace=apps/web
+      - name: Run Lighthouse CI
+        run: npm run lhci
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: lighthouse-reports
+          path: .lighthouseci/reports
+          retention-days: 7

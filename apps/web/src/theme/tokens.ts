@@ -11,14 +11,14 @@ export const tokens = {
       900: '#151a21',
     },
     status: {
-      open: '#1f7a4d',
+      open: '#17663f',
       pending: '#8a5a00',
       closed: '#4f5b69',
     },
     feedback: {
       error: '#b3261e',
       warning: '#8a5a00',
-      success: '#1f7a4d',
+      success: '#17663f',
       info: '#1f5fa8',
     },
     dirty: '#fff4d6',
